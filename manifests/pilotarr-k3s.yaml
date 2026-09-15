@@ -1,0 +1,269 @@
+# Pilotarr on K3s
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pilotarr-mysql
+  namespace: media
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pilotarr-mysql
+  template:
+    metadata:
+      labels:
+        app: pilotarr-mysql
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      enableServiceLinks: false
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              value: "root_pass_2024"
+            - name: MYSQL_DATABASE
+              value: "pilotarr_db"
+            - name: MYSQL_USER
+              value: "pilotarr_user"
+            - name: MYSQL_PASSWORD
+              value: "pilotarr_pass_2024"
+          ports:
+            - containerPort: 3306
+              name: mysql
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          livenessProbe:
+            exec:
+              command:
+                - mysqladmin
+                - ping
+                - -h
+                - localhost
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command:
+                - mysqladmin
+                - ping
+                - -h
+                - localhost
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: mysql-data
+          hostPath:
+            path: /data/media/config/pilotarr-mysql
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pilotarr-mysql
+  namespace: media
+spec:
+  selector:
+    app: pilotarr-mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+      name: mysql
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pilotarr-backend
+  namespace: media
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pilotarr-backend
+  template:
+    metadata:
+      labels:
+        app: pilotarr-backend
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      enableServiceLinks: false
+      containers:
+        - name: backend
+          image: ghcr.io/pouzor/pilotarr-backend:latest
+          env:
+            - name: DB_HOST
+              value: "pilotarr-mysql"
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_NAME
+              value: "pilotarr_db"
+            - name: DB_USER
+              value: "pilotarr_user"
+            - name: DB_PASSWORD
+              value: "pilotarr_pass_2024"
+            - name: SECRET_KEY
+              value: "0123456789abcdef0123456789abcdef"
+            - name: API_KEY
+              value: "pilotarr_api_2024"
+            - name: DEBUG
+              value: "false"
+            - name: DEFAULT_ADMIN_PASSWORD
+              value: "pilotarr"
+            - name: SONARR_HOST
+              value: "http://sonarr:8989"
+            - name: SONARR_API_KEY
+              value: "41c1ec0d7c0e4145884b91ebaad50aa5"
+            - name: RADARR_HOST
+              value: "http://radarr:7878"
+            - name: RADARR_API_KEY
+              value: "e0d1533fc23347d4896f14f165159a40"
+            - name: JELLYFIN_HOST
+              value: "http://jellyfin:8096"
+          ports:
+            - containerPort: 8000
+              name: http
+          volumeMounts:
+            # Pilotarr × qBittorrent 5.2 fix — patched connector (204-on-login + port doubling).
+            # ConfigMap built from manifests/pilotarr-patch/qbittorrent_connector.py.
+            # Remove when upstream ships a fix.
+            - name: qbt-patch
+              mountPath: /app/app/services/qbittorrent_connector.py
+              subPath: qbittorrent_connector.py
+              readOnly: true
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: qbt-patch
+          configMap:
+            name: pilotarr-qbt-patch
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pilotarr-backend
+  namespace: media
+spec:
+  selector:
+    app: pilotarr-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pilotarr-frontend
+  namespace: media
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pilotarr-frontend
+  template:
+    metadata:
+      labels:
+        app: pilotarr-frontend
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      enableServiceLinks: false
+      containers:
+        - name: frontend
+          image: ghcr.io/pouzor/pilotarr-frontend:latest
+          ports:
+            - containerPort: 80
+              name: http
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pilotarr-frontend
+  namespace: media
+spec:
+  selector:
+    app: pilotarr-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      name: http
+
+---
+# Ingress for Pilotarr
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pilotarr-ingress
+  namespace: media
+  annotations:
+    ingress.class: "caddy"
+spec:
+  rules:
+    - host: pilotarr.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pilotarr-frontend
+                port:
+                  number: 80

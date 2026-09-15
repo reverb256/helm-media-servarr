@@ -1,0 +1,419 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-radarr
+  labels:
+    type: local
+    app: radarr
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/radarr
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-radarr
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-radarr
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-sonarr
+  labels:
+    type: local
+    app: sonarr
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/sonarr
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-sonarr
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-sonarr
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-jackett
+  labels:
+    type: local
+    app: jackett
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/jackett
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-jackett
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-jackett
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-transmission
+  labels:
+    type: local
+    app: transmission
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/transmission
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-transmission
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-transmission
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-jellyfin
+  labels:
+    type: local
+    app: jellyfin
+spec:
+  capacity:
+    storage: 50Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/jellyfin
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-jellyfin
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 50Gi
+  selector:
+    matchLabels:
+      name: pv-config-jellyfin
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-jellyseerr
+  labels:
+    type: local
+    app: jellyseerr
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/jellyseerr
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-jellyseerr
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-jellyseerr
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-bazarr
+  labels:
+    type: local
+    app: bazarr
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/bazarr
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-bazarr
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-bazarr
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-prowlarr
+  labels:
+    type: local
+    app: prowlarr
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/prowlarr
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-prowlarr
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-prowlarr
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-tubearchivist
+  labels:
+    type: local
+    app: tubearchivist
+spec:
+  capacity:
+    storage: 50Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/tubearchivist
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-tubearchivist
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 50Gi
+  selector:
+    matchLabels:
+      name: pv-config-tubearchivist
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-flaresolverr
+  labels:
+    type: local
+    app: flaresolverr
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/flaresolverr
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-flaresolverr
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-flaresolverr
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-mosaic-identity
+  labels:
+    type: local
+    app: mosaic-identity
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/mosaic-identity
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-mosaic-identity
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-mosaic-identity
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-config-arr-mcp
+  labels:
+    type: local
+    app: arr-mcp
+spec:
+  capacity:
+    storage: 10Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-path
+  hostPath:
+    path: /data/media/config/arr-mcp
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-config-arr-mcp
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+  selector:
+    matchLabels:
+      name: pv-config-arr-mcp

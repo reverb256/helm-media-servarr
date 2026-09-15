@@ -1,0 +1,154 @@
+# MCP Servers on K3s — arr-mcp + jellyfin-mcp
+# Mirrors conventions from k3s-arr-hostpath.yaml: nodeAffinity nexus,
+# enableServiceLinks: false, hostPath host bind, Recreate strategy.
+
+---
+# === arr-mcp ===
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arr-mcp
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: arr-mcp
+  template:
+    metadata:
+      labels:
+        app: arr-mcp
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      enableServiceLinks: false
+      containers:
+        - name: arr-mcp
+          image: ghcr.io/bardesss/arr-mcp:latest
+          imagePullPolicy: Always
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Chicago
+            - name: ARR_MCP_CONFIG_DIR
+              value: /config
+            - name: ARR_MCP_PORT
+              value: "6060"
+            - name: NODE_ENV
+              value: production
+          ports:
+            - containerPort: 6060
+              hostPort: 6060
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: config
+          hostPath:
+            path: /data/media/config/arr-mcp
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: arr-mcp
+  namespace: media
+spec:
+  selector:
+    app: arr-mcp
+  ports:
+    - port: 6060
+      targetPort: 6060
+      name: http
+
+---
+# === jellyfin-mcp ===
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin-mcp
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: jellyfin-mcp
+  template:
+    metadata:
+      labels:
+        app: jellyfin-mcp
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      enableServiceLinks: false
+      containers:
+        - name: jellyfin-mcp
+          image: ghcr.io/jaredtrent/jellyfin-mcp:latest
+          imagePullPolicy: Always
+          args:
+            - --http
+            - --http-token=7388d30ff65dd468a892b4c9d05dc877b965b56b3595e4b8ca642348b5a85118
+            - --addr
+            - 0.0.0.0:8080
+          env:
+            - name: JELLYFIN_USER_ID
+              value: "00000000-0000-0000-0000-000000000000"
+            - name: ADDR
+              value: "0.0.0.0:8080"
+            - name: JELLYFIN_URL
+              value: "http://jellyfin:8096"
+            - name: JELLYFIN_API_KEY
+              value: "037c05a0cfdf4bf582c15e0636589bf6"
+          ports:
+            - containerPort: 8080
+              hostPort: 8084
+              name: http
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyfin-mcp
+  namespace: media
+spec:
+  selector:
+    app: jellyfin-mcp
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http

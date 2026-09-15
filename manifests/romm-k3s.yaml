@@ -1,0 +1,205 @@
+# RomM on K3s — self-hosted ROM manager (rommapp/romm 5.2.0 + mariadb 11)
+# Conventions mirrored from k3s-arr-hostpath.yaml / media-mcp.yaml:
+#   nodeAffinity nexus, enableServiceLinks: false, Recreate strategy, hostPath under /data/media.
+# ROM library: /data/media/roms/library (host) -> /romm/library. Assets/resources alongside.
+# Bundled redis data lives at /redis-data (RomM 5.x runs redis in-container).
+# Web: romm.media.svc.cluster.local:8080 (exposed as romm.lan via nginx-rp).
+
+---
+# === romm-db (mariadb) ===
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: romm-db
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: romm-db
+  template:
+    metadata:
+      labels:
+        app: romm-db
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      enableServiceLinks: false
+      containers:
+        - name: romm-db
+          image: mariadb:11
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MARIADB_ROOT_PASSWORD
+              value: "8055989f968898108b88f002af4cbf07"
+            - name: MARIADB_DATABASE
+              value: "romm"
+            - name: MARIADB_USER
+              value: "romm-user"
+            - name: MARIADB_PASSWORD
+              value: "1ecb3c37474ba695e85a2cf37517f49a"
+            - name: TZ
+              value: "America/Chicago"
+          ports:
+            - containerPort: 3306
+              name: mysql
+          readinessProbe:
+            exec:
+              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/mysql
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: db-data
+          hostPath:
+            path: /data/media/config/romm-db
+            type: DirectoryOrCreate
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: romm-db
+  namespace: media
+spec:
+  selector:
+    app: romm-db
+  ports:
+    - port: 3306
+      targetPort: 3306
+
+---
+# === romm ===
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: romm
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: romm
+  template:
+    metadata:
+      labels:
+        app: romm
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      enableServiceLinks: false
+      containers:
+        - name: romm
+          image: rommapp/romm:5.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: "America/Chicago"
+            - name: DB_HOST
+              value: "romm-db"
+            - name: DB_NAME
+              value: "romm"
+            - name: DB_USER
+              value: "romm-user"
+            - name: DB_PASSWD
+              value: "1ecb3c37474ba695e85a2cf37517f49a"
+            - name: ROMM_AUTH_SECRET_KEY
+              value: "8e84aa829bc1814b3a60fd9b3e40e69808acc9d89d7289541801b824441719f8"
+            - name: HASHEOUS_API_ENABLED
+              value: "true"
+            - name: SCAN_WORKERS
+              value: "4"
+            - name: WEB_SERVER_CONCURRENCY
+              value: "4"
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 40
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          volumeMounts:
+            - name: library
+              mountPath: /romm/library
+            - name: resources
+              mountPath: /romm/resources
+            - name: assets
+              mountPath: /romm/assets
+            - name: config
+              mountPath: /romm/config
+            - name: redis-data
+              mountPath: /redis-data
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: library
+          hostPath:
+            path: /data/media/roms/library
+            type: DirectoryOrCreate
+        - name: resources
+          hostPath:
+            path: /data/media/roms/resources
+            type: DirectoryOrCreate
+        - name: assets
+          hostPath:
+            path: /data/media/roms/assets
+            type: DirectoryOrCreate
+        - name: config
+          hostPath:
+            path: /data/media/config/romm
+            type: DirectoryOrCreate
+        - name: redis-data
+          hostPath:
+            path: /data/media/config/romm-redis
+            type: DirectoryOrCreate
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: romm
+  namespace: media
+spec:
+  selector:
+    app: romm
+  ports:
+    - port: 8080
+      targetPort: 8080

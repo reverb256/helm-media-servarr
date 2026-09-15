@@ -1,0 +1,510 @@
+# media-rp v2 — THE media ingress for nexus (k3s media-reverse-proxy namespace)
+# 2026-09-15: SNI vhosts on 80/443 for *.media.lan + legacy jellyfin.lan, TLS from the
+# Homelab Root CA (secret media-tls, issued by ~/Projects/arr-k3s-migration/scripts/issue-wildcard-cert.sh).
+# Keeps the per-port listeners (8989..8090) as a DNS-free tailnet fallback.
+# media.lan root serves a portal index. media-portal is retired (scaled to 0).
+#
+# Apply:
+#   sudo kubectl -n media-reverse-proxy create secret tls media-tls \
+#     --cert=/etc/ssl/wildcard.lan.crt --key=/etc/ssl/wildcard.lan.key --dry-run=client -o yaml | sudo kubectl apply -f -
+#   sudo kubectl -n media scale deploy media-portal --replicas=0   # frees 80/443
+#   sudo kubectl apply -f media-rp.yaml
+#   sudo kubectl -n media-reverse-proxy rollout status deploy/nginx-rp
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: media-reverse-proxy
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: media-rp-config
+  namespace: media-reverse-proxy
+data:
+  nginx.conf: |
+    worker_processes 2;
+    error_log /var/log/nginx/error.log warn;
+    pid /tmp/nginx.pid;
+    events { worker_connections 1024; }
+    http {
+      access_log /var/log/nginx/access.log;
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      proxy_http_version 1.1;
+      client_max_body_size 0;
+      server_tokens off;
+      map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+
+      # ============ PORT LISTENERS (tailnet fallback, no DNS needed) ============
+      server {
+        listen 8989;
+        location / {
+          proxy_pass http://sonarr.media.svc.cluster.local:8989;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 7878;
+        location / {
+          proxy_pass http://radarr.media.svc.cluster.local:7878;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 9696;
+        location / {
+          proxy_pass http://prowlarr.media.svc.cluster.local:9696;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 6767;
+        location / {
+          proxy_pass http://bazarr.media.svc.cluster.local:6767;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 9117;
+        location / {
+          proxy_pass http://jackett.media.svc.cluster.local:9117;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 8082;
+        location / {
+          proxy_pass http://qbittorrent.media.svc.cluster.local:8082;
+          proxy_set_header Host 127.0.0.1:8082;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 8090;
+        location / {
+          proxy_pass http://pilotarr-frontend.media.svc.cluster.local:80;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+
+      server {
+        listen 8686;
+        location / {
+          proxy_pass http://lidarr.media.svc.cluster.local:8686;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 8787;
+        location / {
+          proxy_pass http://readarr.media.svc.cluster.local:8787;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 5055;
+        location / {
+          proxy_pass http://jellyseerr.media.svc.cluster.local:5055;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 8083;
+        location / {
+          proxy_pass http://tubearchivist.media.svc.cluster.local:8000;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+
+      # ============ :80 -> https ============
+      server {
+        listen 80 default_server;
+        server_name _;
+        return 301 https://$host$request_uri;
+      }
+
+      # ============ :443 SNI VHOSTS (homelab-ca wildcard) ============
+      # media.lan portal (also default for bare-IP access)
+      server {
+        listen 443 ssl default_server;
+        server_name media.lan _;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        root /usr/share/nginx/html;
+        index index.html;
+        location / { try_files $uri /index.html; }
+      }
+      server {
+        listen 443 ssl;
+        server_name sonarr.lan sonarr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://sonarr.media.svc.cluster.local:8989;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name radarr.lan radarr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://radarr.media.svc.cluster.local:7878;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name prowlarr.lan prowlarr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://prowlarr.media.svc.cluster.local:9696;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name bazarr.lan bazarr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://bazarr.media.svc.cluster.local:6767;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name jackett.lan jackett.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://jackett.media.svc.cluster.local:9117;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name qb.lan qb.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://qbittorrent.media.svc.cluster.local:8082;
+          proxy_set_header Host 127.0.0.1:8082;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name jellyfin.lan jellyfin.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        location /socket {
+          proxy_pass http://jellyfin.media.svc.cluster.local:8096;
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_read_timeout 3600s;
+        }
+        location / {
+          proxy_pass http://jellyfin.media.svc.cluster.local:8096;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_buffering off;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name pilotarr.lan pilotarr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://pilotarr-frontend.media.svc.cluster.local:80;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name jellyseerr.lan jellyseerr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://jellyseerr.media.svc.cluster.local:5055;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name lidarr.lan lidarr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://lidarr.media.svc.cluster.local:8686;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name readarr.lan readarr.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://readarr.media.svc.cluster.local:8787;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+      server {
+        listen 443 ssl;
+        server_name tubearchivist.lan tubearchivist.media.lan;
+        ssl_certificate     /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        location / {
+          proxy_pass http://tubearchivist.media.svc.cluster.local:8000;
+          proxy_set_header Host $http_host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection $connection_upgrade;
+        }
+      }
+    }
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>media.lan</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, -apple-system, sans-serif;
+             background: #0d1117; color: #e6edf3; display: flex; flex-direction: column;
+             align-items: center; min-height: 100vh; padding: 3rem 1rem; }
+      h1 { font-weight: 600; letter-spacing: .02em; margin: 0 0 .4rem; }
+      p.sub { color: #8b949e; margin: 0 0 2rem; font-size: .95rem; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+              gap: .9rem; width: min(920px, 100%); }
+      a.card { display: block; padding: 1.05rem 1.2rem; border-radius: 10px;
+               background: #161b22; border: 1px solid #21262d; text-decoration: none;
+               color: #e6edf3; transition: border-color .15s, transform .15s; }
+      a.card:hover { border-color: #58a6ff; transform: translateY(-2px); }
+      a.card .name { font-weight: 600; font-size: 1.02rem; }
+      a.card .desc { color: #8b949e; font-size: .85rem; margin-top: .25rem; }
+      footer { margin-top: 2.5rem; color: #484f58; font-size: .8rem; }
+    </style>
+    </head>
+    <body>
+      <h1>media.lan</h1>
+      <p class="sub">nexus &middot; k3s media stack &middot; TLS via Homelab Root CA</p>
+      <div class="grid">
+        <a class="card" href="https://jellyfin.lan/"><div class="name">Jellyfin</div><div class="desc">watch &middot; NVENC transcode</div></a>
+        <a class="card" href="https://sonarr.lan/"><div class="name">Sonarr</div><div class="desc">TV series</div></a>
+        <a class="card" href="https://radarr.lan/"><div class="name">Radarr</div><div class="desc">movies</div></a>
+        <a class="card" href="https://lidarr.lan/"><div class="name">Lidarr</div><div class="desc">music</div></a>
+        <a class="card" href="https://readarr.lan/"><div class="name">Readarr</div><div class="desc">books</div></a>
+        <a class="card" href="https://prowlarr.lan/"><div class="name">Prowlarr</div><div class="desc">indexer manager</div></a>
+        <a class="card" href="https://jackett.lan/"><div class="name">Jackett</div><div class="desc">torrent indexers</div></a>
+        <a class="card" href="https://qb.lan/"><div class="name">qBittorrent</div><div class="desc">downloads</div></a>
+        <a class="card" href="https://bazarr.lan/"><div class="name">Bazarr</div><div class="desc">subtitles</div></a>
+        <a class="card" href="https://jellyseerr.lan/"><div class="name">Jellyseerr</div><div class="desc">media requests</div></a>
+        <a class="card" href="https://tubearchivist.lan/"><div class="name">TubeArchivist</div><div class="desc">YouTube archive</div></a>
+        <a class="card" href="https://pilotarr.lan/"><div class="name">Pilotarr</div><div class="desc">portal &middot; analytics</div></a>
+      </div>
+      <footer>Port fallback: 100.76.105.73:8989 sonarr &middot; :7878 radarr &middot; :9696 prowlarr &middot; :8082 qb &middot; :8096 jellyfin</footer>
+    </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-rp
+  namespace: media-reverse-proxy
+  labels:
+    app: nginx-rp
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: nginx-rp }
+  template:
+    metadata:
+      labels: { app: nginx-rp }
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: nexus
+      containers:
+        - name: nginx
+          image: nginx:1.29-alpine
+          ports:
+            - { name: http, containerPort: 80 }
+            - { name: https, containerPort: 443 }
+            - { name: sonarr, containerPort: 8989 }
+            - { name: radarr, containerPort: 7878 }
+            - { name: prowlarr, containerPort: 9696 }
+            - { name: bazarr, containerPort: 6767 }
+            - { name: jackett, containerPort: 9117 }
+            - { name: qbittorrent, containerPort: 8082 }
+            - { name: pilotarr, containerPort: 8090 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf, readOnly: true }
+            - { name: tls, mountPath: /etc/nginx/tls, readOnly: true }
+            - { name: html, mountPath: /usr/share/nginx/html/index.html, subPath: index.html, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+      volumes:
+        - name: config
+          configMap: { name: media-rp-config }
+        - name: tls
+          secret: { secretName: media-tls }
+        - name: html
+          configMap: { name: media-rp-config }

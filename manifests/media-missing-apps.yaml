@@ -1,0 +1,363 @@
+# media-missing-apps — completes the media stack (apps left behind in the Docker->k3s migration)
+# All configs cloned from the live Docker-era containers (docker inspect, 2026-09-15).
+# Apply: sudo kubectl --kubeconfig=/etc/rancher/k3s/k3s.yaml apply -f media-missing-apps.yaml
+#
+# Adds: flaresolverr (8191) · redis (6379) · elasticsearch/tubearchivist-es (9200)
+#       tubearchivist (8083) · jellyseerr (5055) · lidarr (8686) · readarr (8787)
+---
+# ============================== flaresolverr ==============================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flaresolverr
+  namespace: media
+  labels: { app: flaresolverr }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: flaresolverr }
+  template:
+    metadata:
+      labels: { app: flaresolverr }
+    spec:
+      nodeSelector: { kubernetes.io/hostname: nexus }
+      containers:
+        - name: flaresolverr
+          image: ghcr.io/flaresolverr/flaresolverr:latest
+          env:
+            - { name: CAPTCHA_SOLVER, value: "none" }
+            - { name: TZ, value: America/Chicago }
+            - { name: LOG_LEVEL, value: info }
+            - { name: LOG_HTML, value: "false" }
+          ports:
+            - { name: http, containerPort: 8191 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flaresolverr
+  namespace: media
+spec:
+  selector: { app: flaresolverr }
+  ports:
+    - { name: http, port: 8191, targetPort: 8191 }
+---
+# ============================== redis ==============================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: media
+  labels: { app: redis }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      nodeSelector: { kubernetes.io/hostname: nexus }
+      containers:
+        - name: redis
+          image: redis:alpine
+          ports:
+            - { name: redis, containerPort: 6379 }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+      volumes:
+        - name: data
+          hostPath: { path: /data/media/config/redis }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: media
+spec:
+  selector: { app: redis }
+  ports:
+    - { name: redis, port: 6379, targetPort: 6379 }
+---
+# ====================== elasticsearch (tubearchivist-es) ======================
+# Service name MUST stay "elasticsearch" — TubeArchivist's ES_URL points at it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: elasticsearch
+  namespace: media
+  labels: { app: elasticsearch }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: elasticsearch }
+  template:
+    metadata:
+      labels: { app: elasticsearch }
+    spec:
+      nodeSelector: { kubernetes.io/hostname: nexus }
+      containers:
+        - name: elasticsearch
+          image: bbilly1/tubearchivist-es:latest
+          env:
+            - { name: discovery.type, value: single-node }
+            - { name: ELASTIC_PASSWORD, value: elastic123 }
+            - { name: xpack.security.enabled, value: "false" }
+            - { name: ES_JAVA_OPTS, value: "-Xms512m -Xmx512m" }
+            - { name: path.repo, value: /usr/share/elasticsearch/data/snapshot }
+            - { name: ELASTIC_CONTAINER, value: "true" }
+          ports:
+            - { name: http, containerPort: 9200 }
+          volumeMounts:
+            - { name: data, mountPath: /usr/share/elasticsearch/data }
+          readinessProbe:
+            httpGet: { path: /_cluster/health, port: 9200 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 30
+          resources:
+            requests: { cpu: 100m, memory: 1Gi }
+            limits: { cpu: "2", memory: 2Gi }
+      volumes:
+        - name: data
+          hostPath: { path: /data/media/config/elasticsearch }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: media
+spec:
+  selector: { app: elasticsearch }
+  ports:
+    - { name: http, port: 9200, targetPort: 9200 }
+---
+# ============================== tubearchivist ==============================
+# enableServiceLinks: false — k8s env injection breaks TA (skill pitfall).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tubearchivist
+  namespace: media
+  labels: { app: tubearchivist }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: tubearchivist }
+  template:
+    metadata:
+      labels: { app: tubearchivist }
+    spec:
+      nodeSelector: { kubernetes.io/hostname: nexus }
+      enableServiceLinks: false
+      initContainers:
+        - name: wait-for-deps
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              until wget -q -O- http://elasticsearch:9200/_cluster/health >/dev/null 2>&1; do echo "waiting for elasticsearch..."; sleep 3; done
+              until nc -z redis 6379; do echo "waiting for redis..."; sleep 2; done
+      containers:
+        - name: tubearchivist
+          image: bbilly1/tubearchivist:latest
+          env:
+            - { name: TZ, value: America/Chicago }
+            - { name: TA_USERNAME, value: admin }
+            - { name: TA_PASSWORD, value: admin123 }
+            - { name: HOST_UID, value: "1000" }
+            - { name: HOST_GID, value: "1000" }
+            - { name: ES_URL, value: http://elasticsearch:9200 }
+            - { name: REDIS_CON, value: redis://redis:6379 }
+            - { name: TA_HOST, value: "http://100.76.105.73:8083 http://10.1.1.120:8083" }
+            - { name: ELASTIC_PASSWORD, value: elastic123 }
+          ports:
+            - { name: http, containerPort: 8000 }
+          volumeMounts:
+            - { name: cache, mountPath: /cache }
+            - { name: youtube, mountPath: /youtube }
+          readinessProbe:
+            httpGet: { path: /, port: 8000 }
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            failureThreshold: 40
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+      volumes:
+        - name: cache
+          hostPath: { path: /data/media/config/tubearchivist }
+        - name: youtube
+          hostPath: { path: /data/media/youtube }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tubearchivist
+  namespace: media
+spec:
+  selector: { app: tubearchivist }
+  ports:
+    - { name: http, port: 8000, targetPort: 8000 }
+---
+# ============================== jellyseerr ==============================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyseerr
+  namespace: media
+  labels: { app: jellyseerr }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: jellyseerr }
+  template:
+    metadata:
+      labels: { app: jellyseerr }
+    spec:
+      nodeSelector: { kubernetes.io/hostname: nexus }
+      containers:
+        - name: jellyseerr
+          image: fallenbagel/jellyseerr:latest
+          env:
+            - { name: PUID, value: "1000" }
+            - { name: PGID, value: "1000" }
+            - { name: TZ, value: America/Chicago }
+            - { name: LOG_LEVEL, value: info }
+          ports:
+            - { name: http, containerPort: 5055 }
+          volumeMounts:
+            - { name: config, mountPath: /app/config }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+      volumes:
+        - name: config
+          hostPath: { path: /data/media/config/jellyseerr }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyseerr
+  namespace: media
+spec:
+  selector: { app: jellyseerr }
+  ports:
+    - { name: http, port: 5055, targetPort: 5055 }
+---
+# ============================== lidarr ==============================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lidarr
+  namespace: media
+  labels: { app: lidarr }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: lidarr }
+  template:
+    metadata:
+      labels: { app: lidarr }
+    spec:
+      nodeSelector: { kubernetes.io/hostname: nexus }
+      containers:
+        - name: lidarr
+          image: linuxserver/lidarr:latest
+          env:
+            - { name: PUID, value: "1000" }
+            - { name: PGID, value: "1000" }
+            - { name: TZ, value: America/Chicago }
+          ports:
+            - { name: http, containerPort: 8686 }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: music, mountPath: /music }
+            - { name: downloads, mountPath: /downloads }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+      volumes:
+        - name: config
+          hostPath: { path: /data/media/config/lidarr }
+        - name: music
+          hostPath: { path: /data/media/music }
+        - name: downloads
+          hostPath: { path: /data/media/downloads }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lidarr
+  namespace: media
+spec:
+  selector: { app: lidarr }
+  ports:
+    - { name: http, port: 8686, targetPort: 8686 }
+---
+# ============================== readarr ==============================
+# NOTE: Readarr is EOL upstream (archived 2025); image still functions.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: readarr
+  namespace: media
+  labels: { app: readarr }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: readarr }
+  template:
+    metadata:
+      labels: { app: readarr }
+    spec:
+      nodeSelector: { kubernetes.io/hostname: nexus }
+      containers:
+        - name: readarr
+          # NOTE: Readarr is EOL upstream (archived 2025). No `latest` tag on Docker Hub —
+          # 0.4.19-nightly is the final lsio build (2025-06-27).
+          image: linuxserver/readarr:0.4.19-nightly
+          env:
+            - { name: PUID, value: "1000" }
+            - { name: PGID, value: "1000" }
+            - { name: TZ, value: America/Chicago }
+          ports:
+            - { name: http, containerPort: 8787 }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: books, mountPath: /books }
+            - { name: downloads, mountPath: /downloads }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+      volumes:
+        - name: config
+          hostPath: { path: /data/media/config/readarr }
+        - name: books
+          hostPath: { path: /data/media/books }
+        - name: downloads
+          hostPath: { path: /data/media/downloads }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: readarr
+  namespace: media
+spec:
+  selector: { app: readarr }
+  ports:
+    - { name: http, port: 8787, targetPort: 8787 }

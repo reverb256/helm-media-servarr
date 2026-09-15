@@ -1,0 +1,188 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: radarr-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: radarr.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: radarr
+                port:
+                  number: 7878
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sonarr-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: sonarr.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sonarr
+                port:
+                  number: 8989
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prowlarr-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: prowlarr.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prowlarr
+                port:
+                  number: 9696
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jackett-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: jackett.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: jackett
+                port:
+                  number: 9117
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: transmission-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: transmission.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: transmission
+                port:
+                  number: 9091
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jellyfin-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: jellyfin.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: jellyfin
+                port:
+                  number: 8096
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jellyseerr-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: jellyseerr.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: jellyseerr
+                port:
+                  number: 5055
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bazarr-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: bazarr.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bazarr
+                port:
+                  number: 6767
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tubearchivist-ingress
+  namespace: media
+  annotations:
+    caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
+spec:
+  ingressClassName: caddy
+  rules:
+    - host: tubearchivist.media.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tubearchivist
+                port:
+                  number: 8000

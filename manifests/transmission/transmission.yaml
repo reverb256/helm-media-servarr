@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transmission
+  namespace: media
+  labels:
+    app: transmission
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: transmission
+  template:
+    metadata:
+      labels:
+        app: transmission
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - nexus
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: transmission
+          image: ghcr.io/linuxserver/transmission:latest
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Chicago
+            - name: TRANSMISSION_WEB_HOME
+              value: "/transmission/web/"
+            - name: USER
+              value: "admin"
+            - name: PASS
+              value: "transmission"
+          ports:
+            - containerPort: 9091
+              name: http
+            - containerPort: 51413
+              name: peer-tcp
+              protocol: TCP
+            - containerPort: 51413
+              name: peer-udp
+              protocol: UDP
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: downloads
+              mountPath: /downloads
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: pvc-config-transmission
+        - name: downloads
+          persistentVolumeClaim:
+            claimName: pvc-media-downloads
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: transmission
+  namespace: media
+  labels:
+    app: transmission
+spec:
+  selector:
+    app: transmission
+  ports:
+    - port: 9091
+      targetPort: 9091
+      name: http
+    - port: 51413
+      targetPort: 51413
+      name: peer-tcp
+      protocol: TCP
+    - port: 51413
+      targetPort: 51413
+      name: peer-udp
+      protocol: UDP
+  type: ClusterIP
