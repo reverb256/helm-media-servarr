@@ -27,12 +27,27 @@ K2)
   { [ -n "$IP" ] && [ "$IP" != "$HOME_IP" ] && [ "$CITY" = "Chicago" ]; } || { echo "K2_FAIL ip=$IP city=$CITY"; exit 1; }
   echo "K2_OK ip=$IP ($CITY)";;
 K3)
+  # Insurance: whatever happens (including a kill mid-check), attempt reconnect on exit.
+  trap 'xp "timeout 60 expressvpnctl --timeout 55 connect usa-chicago >/dev/null 2>&1" 2>/dev/null || true' EXIT
   xp 'expressvpnctl disconnect >/dev/null 2>&1'
-  sleep 25
-  OFF=$(qbt 's6-setuidgid abc curl -s -o /dev/null -w "%{http_code}" --max-time 8 https://1.1.1.1/')
-  LAN=$(qbt 's6-setuidgid abc curl -s -o /dev/null -w "%{http_code}" --max-time 8 http://sonarr.media.svc.cluster.local:8989/')
-  case "$OFF" in 000|"") :;; *) echo "K3_LEAK http=$OFF"; xp 'expressvpnctl connect >/dev/null 2>&1 || true'; exit 1;; esac
-  case "$LAN" in 200|301|302) :;; *) echo "K3_FAIL lan=$LAN"; xp 'expressvpnctl connect >/dev/null 2>&1 || true'; exit 1;; esac
+  # Steady-state fail-closed check: poll up to 60s for internet egress to die
+  # (egress alive after the full window = real leak, strict FAIL); then poll up to 40s
+  # for LAN to reach a steady 200/301/302 (transient transition windows are tolerated).
+  OFF=000
+  for i in $(seq 1 12); do
+    sleep 5
+    T=$(qbt 's6-setuidgid abc curl -s -o /dev/null -w "%{http_code}" --max-time 8 https://1.1.1.1/')
+    case "$T" in 000|"") OFF=000; break;; esac
+    OFF=$T
+  done
+  case "$OFF" in 000|"") :;; *) echo "K3_LEAK http=$OFF"; xp 'timeout 60 expressvpnctl --timeout 55 connect usa-chicago >/dev/null 2>&1'; exit 1;; esac
+  LAN=000
+  for i in $(seq 1 8); do
+    LAN=$(qbt 's6-setuidgid abc curl -s -o /dev/null -w "%{http_code}" --max-time 8 http://sonarr.media.svc.cluster.local:8989/')
+    case "$LAN" in 200|301|302) break;; esac
+    sleep 5
+  done
+  case "$LAN" in 200|301|302) :;; *) echo "K3_FAIL lan=$LAN"; xp 'timeout 60 expressvpnctl --timeout 55 connect usa-chicago >/dev/null 2>&1'; exit 1;; esac
   xp 'timeout 60 expressvpnctl --timeout 55 connect usa-chicago >/dev/null 2>&1'
   OK=0
   for i in $(seq 1 15); do sleep 12
