@@ -1,0 +1,15 @@
+[Unit]
+Description=Fleet durable job: %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/data/jobs/job-run.sh %i
+TimeoutStartSec=infinity
+Restart=on-failure
+RestartSec=30
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
