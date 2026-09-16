@@ -1,0 +1,171 @@
+# qbittorrent — ExpressVPN pair pod (2026-09-16)
+# `expressvpn` owns the pod's network namespace (LightwayUDP -> usa-chicago, Network Lock ON);
+# `qbittorrent` shares that netns -> ALL qbt egress tunnels via ExpressVPN.
+# `netguard` keeps the two fixes this environment needs (idempotent, re-asserted every 10s):
+#   (1) conntrack ESTABLISHED,RELATED accepts at raw/mangle PREROUTING + INPUT/OUTPUT —
+#       without them the kill switch's PREROUTING tagging kills reply packets (SYN-ACK never
+#       completes; seen as SYN_RECV stuck in both node and pod conntrack).
+#   (2) while no tunnel route exists (0.0.0.0/1 via tun*), REJECT uid-1000 (qbt) egress to
+#       non-private destinations -> fail-closed for downloads; LAN/cluster/DNS stay open.
+# Activation: secret `expressvpn-activation` key CODE (rotate: update secret + rollout restart).
+# Image pinned by digest (reviewed Dockerfile; app = official ExpressVPN 14.2.0.13656 .run).
+# Docs + gate ledger: ~/Work/Projects/arr-k3s-migration/qbt-vpn/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: qbittorrent
+  name: qbittorrent
+  namespace: media
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: qbittorrent
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: qbittorrent
+    spec:
+      containers:
+      - name: expressvpn
+        image: misioslav/expressvpn:14.2.0.13656@sha256:60c4d5da7d92c9cf2ae23677fa624ca841436be55d931ac552d91a23fccd991c
+        imagePullPolicy: IfNotPresent
+        stdin: true
+        tty: true
+        env:
+        - name: CODE
+          valueFrom:
+            secretKeyRef:
+              name: expressvpn-activation
+              key: CODE
+        - name: SERVER
+          value: usa-chicago
+        - name: PROTOCOL
+          value: lightwayudp
+        - name: NETWORK
+          value: 'on'
+        - name: ALLOW_LAN
+          value: 'true'
+        - name: LAN_CIDR
+          value: 10.1.1.0/24,10.42.0.0/16,10.43.0.0/16,192.168.98.0/24
+        resources:
+          limits:
+            cpu: '1'
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          capabilities:
+            add:
+            - NET_ADMIN
+            - SYS_PTRACE
+        volumeMounts:
+        - mountPath: /dev/net/tun
+          name: tun
+      - name: netguard
+        image: misioslav/expressvpn:14.2.0.13656@sha256:60c4d5da7d92c9cf2ae23677fa624ca841436be55d931ac552d91a23fccd991c
+        imagePullPolicy: IfNotPresent
+        command:
+        - /bin/bash
+        - -c
+        - |
+          set -u
+          ensure_rp() {
+            for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 > "$f" 2>/dev/null || true; done
+          }
+          ensure_ct() {
+            iptables -t raw -C PREROUTING -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -t raw -I PREROUTING 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+            iptables -t mangle -C PREROUTING -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -t mangle -I PREROUTING 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+            iptables -C INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+            iptables -C OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || iptables -I OUTPUT 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+          }
+          ensure_guard_chain() {
+            iptables -N qbt-guard 2>/dev/null || true
+            iptables -F qbt-guard 2>/dev/null || true
+            iptables -A qbt-guard -d 10.0.0.0/8 -j RETURN
+            iptables -A qbt-guard -d 100.64.0.0/10 -j RETURN
+            iptables -A qbt-guard -d 172.16.0.0/12 -j RETURN
+            iptables -A qbt-guard -d 192.168.0.0/16 -j RETURN
+            iptables -A qbt-guard -j REJECT
+          }
+          echo "netguard: started"
+          while true; do
+            ensure_rp
+            ensure_ct
+            if ip route show 2>/dev/null | grep -qE '0\.0\.0\.0/1 via .*dev tun'; then
+              while iptables -C OUTPUT -m owner --uid-owner 1000 -j qbt-guard 2>/dev/null; do iptables -D OUTPUT -m owner --uid-owner 1000 -j qbt-guard; done
+            else
+              ensure_guard_chain
+              iptables -C OUTPUT -m owner --uid-owner 1000 -j qbt-guard 2>/dev/null || iptables -I OUTPUT 2 -m owner --uid-owner 1000 -j qbt-guard || iptables -A OUTPUT -m owner --uid-owner 1000 -j qbt-guard
+            fi
+            sleep 10
+          done
+        resources:
+          limits:
+            cpu: 200m
+            memory: 128Mi
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        securityContext:
+          privileged: true
+          capabilities:
+            add:
+            - NET_ADMIN
+      - name: qbittorrent
+        image: ghcr.io/linuxserver/qbittorrent:5.2.3_v2.0.14-ls472
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: PGID
+          value: '1000'
+        - name: PUID
+          value: '1000'
+        - name: TORRENTING_PORT
+          value: '6881'
+        - name: TZ
+          value: America/Chicago
+        - name: WEBUI_PORT
+          value: '8082'
+        ports:
+        - containerPort: 8082
+          protocol: TCP
+        - containerPort: 6881
+          protocol: TCP
+        - containerPort: 6881
+          protocol: UDP
+        resources:
+          limits:
+            cpu: '1'
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        volumeMounts:
+        - mountPath: /config
+          name: config
+        - mountPath: /downloads
+          name: downloads
+      dnsPolicy: ClusterFirst
+      nodeSelector:
+        kubernetes.io/hostname: nexus
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - hostPath:
+          path: /data/media/config/qbittorrent
+          type: ''
+        name: config
+      - hostPath:
+          path: /data/media/downloads
+          type: ''
+        name: downloads
+      - hostPath:
+          path: /dev/net/tun
+          type: CharDevice
+        name: tun
