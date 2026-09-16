@@ -176,10 +176,10 @@ spec:
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: pv-config-jellyseerr
+  name: pv-config-seerr
   labels:
     type: local
-    app: jellyseerr
+    app: seerr
 spec:
   capacity:
     storage: 10Gi
@@ -189,13 +189,13 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   storageClassName: local-path
   hostPath:
-    path: /data/media/config/jellyseerr
+    path: /data/media/config/seerr
     type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: pvc-config-jellyseerr
+  name: pvc-config-seerr
   namespace: media
 spec:
   accessModes:
@@ -206,7 +206,7 @@ spec:
       storage: 10Gi
   selector:
     matchLabels:
-      name: pv-config-jellyseerr
+      name: pv-config-seerr
 ---
 apiVersion: v1
 kind: PersistentVolume

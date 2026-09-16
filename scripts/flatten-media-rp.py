@@ -8,7 +8,7 @@ s = p.read_text()
 original = s
 
 apps = ["sonarr", "radarr", "prowlarr", "bazarr", "jackett", "qb",
-        "pilotarr", "jellyseerr", "lidarr", "readarr", "tubearchivist"]
+        "pilotarr", "seerr", "lidarr", "readarr", "tubearchivist"]
 
 # 1) server_name: add flat name first, keep legacy alias
 n_srv = 0

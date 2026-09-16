@@ -127,21 +127,21 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: jellyseerr-ingress
+  name: seerr-ingress
   namespace: media
   annotations:
     caddy.ingress.kubernetes.io/disable-ssl-redirect: "true"
 spec:
   ingressClassName: caddy
   rules:
-    - host: jellyseerr.media.lan
+    - host: seerr.media.lan
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: jellyseerr
+                name: seerr
                 port:
                   number: 5055
 ---

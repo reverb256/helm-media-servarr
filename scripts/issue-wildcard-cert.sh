@@ -8,7 +8,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 [ -f wildcard.lan.crt ] && cp -a wildcard.lan.crt "wildcard.lan.crt.bak-$STAMP"
 [ -f wildcard.lan.key ] && cp -a wildcard.lan.key "wildcard.lan.key.bak-$STAMP"
 
-SAN='DNS:*.lan,DNS:*.media.lan,DNS:media.lan,DNS:jellyfin.lan,DNS:sonarr.lan,DNS:radarr.lan,DNS:prowlarr.lan,DNS:bazarr.lan,DNS:qb.lan,DNS:jackett.lan,DNS:pilotarr.lan,DNS:lidarr.lan,DNS:readarr.lan,DNS:jellyseerr.lan,DNS:tubearchivist.lan,DNS:nexus.lan,DNS:localhost,IP:127.0.0.1,IP:10.1.1.120,IP:10.1.1.100,IP:100.76.105.73'
+SAN='DNS:*.lan,DNS:*.media.lan,DNS:media.lan,DNS:jellyfin.lan,DNS:sonarr.lan,DNS:radarr.lan,DNS:prowlarr.lan,DNS:bazarr.lan,DNS:qb.lan,DNS:jackett.lan,DNS:pilotarr.lan,DNS:lidarr.lan,DNS:readarr.lan,DNS:seerr.lan,DNS:tubearchivist.lan,DNS:nexus.lan,DNS:localhost,IP:127.0.0.1,IP:10.1.1.120,IP:10.1.1.100,IP:100.76.105.73'
 
 openssl req -new -newkey rsa:2048 -nodes -keyout wildcard.lan.key -out /tmp/wildcard.lan.csr \
   -subj "/CN=*.lan/O=Reverb256/C=CA"

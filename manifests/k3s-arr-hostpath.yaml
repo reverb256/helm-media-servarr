@@ -475,21 +475,21 @@ spec:
       name: https
 
 ---
-# === Jellyseerr ===
+# === Seerr ===
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: jellyseerr
+  name: seerr
   namespace: media
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: jellyseerr
+      app: seerr
   template:
     metadata:
       labels:
-        app: jellyseerr
+        app: seerr
     spec:
       affinity:
         nodeAffinity:
@@ -502,8 +502,8 @@ spec:
                       - nexus
       enableServiceLinks: false
       containers:
-        - name: jellyseerr
-          image: fallenbagel/jellyseerr:latest
+        - name: seerr
+          image: fallenbagel/seerr:latest
           env:
             - name: PUID
               value: "1000"
@@ -527,17 +527,17 @@ spec:
       volumes:
         - name: config
           hostPath:
-            path: /data/media/config/jellyseerr
+            path: /data/media/config/seerr
             type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: jellyseerr
+  name: seerr
   namespace: media
 spec:
   selector:
-    app: jellyseerr
+    app: seerr
   ports:
     - port: 5055
       targetPort: 5055

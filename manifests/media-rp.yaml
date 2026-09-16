@@ -156,7 +156,7 @@ data:
       server {
         listen 5055;
         location / {
-          proxy_pass http://jellyseerr.media.svc.cluster.local:5055;
+          proxy_pass http://seerr.media.svc.cluster.local:5055;
           proxy_set_header Host $http_host;
           proxy_set_header X-Real-IP $remote_addr;
           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -347,12 +347,12 @@ data:
       }
       server {
         listen 443 ssl;
-        server_name jellyseerr.lan jellyseerr.media.lan;
+        server_name seerr.lan seerr.media.lan;
         ssl_certificate     /etc/nginx/tls/tls.crt;
         ssl_certificate_key /etc/nginx/tls/tls.key;
         ssl_protocols TLSv1.2 TLSv1.3;
         location / {
-          proxy_pass http://jellyseerr.media.svc.cluster.local:5055;
+          proxy_pass http://seerr.media.svc.cluster.local:5055;
           proxy_set_header Host $http_host;
           proxy_set_header X-Real-IP $remote_addr;
           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -453,7 +453,7 @@ data:
         <a class="card" href="https://jackett.lan/"><div class="name">Jackett</div><div class="desc">torrent indexers</div></a>
         <a class="card" href="https://qb.lan/"><div class="name">qBittorrent</div><div class="desc">downloads</div></a>
         <a class="card" href="https://bazarr.lan/"><div class="name">Bazarr</div><div class="desc">subtitles</div></a>
-        <a class="card" href="https://jellyseerr.lan/"><div class="name">Jellyseerr</div><div class="desc">media requests</div></a>
+        <a class="card" href="https://seerr.lan/"><div class="name">Seerr</div><div class="desc">media requests</div></a>
         <a class="card" href="https://tubearchivist.lan/"><div class="name">TubeArchivist</div><div class="desc">YouTube archive</div></a>
         <a class="card" href="https://pilotarr.lan/"><div class="name">Pilotarr</div><div class="desc">portal &middot; analytics</div></a>
       </div>

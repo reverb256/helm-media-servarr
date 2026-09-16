@@ -179,19 +179,19 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: jellyseerr
+  name: seerr
   namespace: media
   labels:
-    app: jellyseerr
+    app: seerr
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: jellyseerr
+      app: seerr
   template:
     metadata:
       labels:
-        app: jellyseerr
+        app: seerr
     spec:
       affinity:
         nodeAffinity:
@@ -203,8 +203,8 @@ spec:
                     values:
                       - nexus
       containers:
-        - name: jellyseerr
-          image: fallenbagel/jellyseerr:latest
+        - name: seerr
+          image: fallenbagel/seerr:latest
           env:
             - name: LOG_LEVEL
               value: info
@@ -226,19 +226,19 @@ spec:
       volumes:
         - name: config
           hostPath:
-            path: /data/media/config/jellyseerr
+            path: /data/media/config/seerr
             type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: jellyseerr
+  name: seerr
   namespace: media
   labels:
-    app: jellyseerr
+    app: seerr
 spec:
   selector:
-    app: jellyseerr
+    app: seerr
   ports:
     - port: 5055
       targetPort: 5055

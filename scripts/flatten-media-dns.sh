@@ -3,7 +3,7 @@
 # Canonical names: sonarr.lan … readarr.lan; legacy *.media.lan stay as aliases.
 set -euo pipefail
 ZONE=/etc/unbound/local-dns.conf
-RECORDS="sonarr radarr prowlarr bazarr jackett qb jellyfin tubearchivist pilotarr jellyseerr lidarr readarr"
+RECORDS="sonarr radarr prowlarr bazarr jackett qb jellyfin tubearchivist pilotarr seerr lidarr readarr"
 NEED=""
 for r in $RECORDS; do
   if ! grep -q "\"$r.lan. IN A 10.1.1.120\"" "$ZONE"; then NEED="$NEED $r"; fi

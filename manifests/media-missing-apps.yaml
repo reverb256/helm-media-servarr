@@ -3,7 +3,7 @@
 # Apply: sudo kubectl --kubeconfig=/etc/rancher/k3s/k3s.yaml apply -f media-missing-apps.yaml
 #
 # Adds: flaresolverr (8191) · redis (6379) · elasticsearch/tubearchivist-es (9200)
-#       tubearchivist (8083) · jellyseerr (5055) · lidarr (8686) · readarr (8787)
+#       tubearchivist (8083) · seerr (5055) · lidarr (8686) · readarr (8787)
 ---
 # ============================== flaresolverr ==============================
 apiVersion: apps/v1
@@ -211,26 +211,26 @@ spec:
   ports:
     - { name: http, port: 8000, targetPort: 8000 }
 ---
-# ============================== jellyseerr ==============================
+# ============================== seerr ==============================
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: jellyseerr
+  name: seerr
   namespace: media
-  labels: { app: jellyseerr }
+  labels: { app: seerr }
 spec:
   replicas: 1
   strategy: { type: Recreate }
   selector:
-    matchLabels: { app: jellyseerr }
+    matchLabels: { app: seerr }
   template:
     metadata:
-      labels: { app: jellyseerr }
+      labels: { app: seerr }
     spec:
       nodeSelector: { kubernetes.io/hostname: nexus }
       containers:
-        - name: jellyseerr
-          image: fallenbagel/jellyseerr:latest
+        - name: seerr
+          image: fallenbagel/seerr:latest
           env:
             - { name: PUID, value: "1000" }
             - { name: PGID, value: "1000" }
@@ -245,15 +245,15 @@ spec:
             limits: { cpu: "1", memory: 1Gi }
       volumes:
         - name: config
-          hostPath: { path: /data/media/config/jellyseerr }
+          hostPath: { path: /data/media/config/seerr }
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: jellyseerr
+  name: seerr
   namespace: media
 spec:
-  selector: { app: jellyseerr }
+  selector: { app: seerr }
   ports:
     - { name: http, port: 5055, targetPort: 5055 }
 ---
