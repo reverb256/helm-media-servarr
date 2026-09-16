@@ -29,7 +29,9 @@ def c(p, b=None, m="GET"):
 
 for r in c("queue?includeUnknownMovieItems=true").get("records", []):
     if r.get("movieId") == MID:
-        c("queue/%d?removeFromClient=true&blocklist=true" % r["id"], m="DELETE")
+        # skipRedownload=true is REQUIRED: without it Radarr instantly re-searches
+        # and may re-grab the same oversized release you just killed.
+        c("queue/%d?removeFromClient=true&blocklist=true&skipRedownload=true" % r["id"], m="DELETE")
         print("removed + blocklisted queue item:", r["id"])
 
 rels = c("release?movieId=%d" % MID)
