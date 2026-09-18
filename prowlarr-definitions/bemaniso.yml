@@ -1,0 +1,129 @@
+---
+id: bemaniso
+name: Bemaniso
+description: "Bemaniso (#bemaniso / SOWS) is a Private Torrent Tracker for BEMANI / rhythm-game content: music, games, applications and video"
+language: en-US
+type: private
+encoding: UTF-8
+links:
+  - https://bemaniso.ws/
+
+caps:
+  categorymappings:
+    - {id: Music, cat: Audio, desc: "Music"}
+    - {id: Games, cat: Console, desc: "Games"}
+    - {id: Applications, cat: PC, desc: "Applications"}
+    - {id: Video, cat: Movies, desc: "Video"}
+    - {id: Misc., cat: Other, desc: "Misc"}
+
+  modes:
+    search: [q]
+    music-search: [q, album, artist]
+    movie-search: [q, year]
+    tv-search: [q, season, ep]
+
+settings:
+  - name: username
+    type: text
+    label: Username
+  - name: password
+    type: password
+    label: Password
+  - name: authkey
+    type: text
+    label: Auth Key
+  - name: info_keys
+    type: info
+    label: Where to find the Auth Key and Torrent Pass
+    default: "Log in, open Settings (user.php?action=edit) and look at the RSS/access links: the values after 'authkey=' and 'torrent_pass='."
+  - name: torrent_pass
+    type: text
+    label: Torrent Pass
+  - name: freeleech
+    type: checkbox
+    label: Search freeleech only
+    default: false
+  - name: sort
+    type: select
+    label: Sort requested from site
+    default: time
+    options:
+      time: created
+      seeders: seeders
+      size: size
+  - name: type
+    type: select
+    label: Order requested from site
+    default: desc
+    options:
+      desc: desc
+      asc: asc
+
+login:
+  path: login.php
+  method: post
+  inputs:
+    username: "{{ .Config.username }}"
+    password: "{{ .Config.password }}"
+    keeplogged: "1"
+    login: "Log in"
+  error:
+    - selector: "form#loginform"
+  test:
+    path: index.php
+    selector: 'a[href^="logout.php"]'
+
+search:
+  paths:
+    - path: ajax.php
+      response:
+        type: json
+
+  inputs:
+    action: browse
+    searchstr: "{{ .Keywords }}"
+    group_results: 0
+    order_by: "{{ .Config.sort }}"
+    order_way: "{{ .Config.type }}"
+    freetorrent: "{{ if .Config.freeleech }}1{{ else }}{{ end }}"
+
+  rows:
+    selector: data.results
+
+  fields:
+    _group_id:
+      selector: groupId
+    _torrent_id:
+      selector: torrentId
+    _free:
+      selector: isFreeleech
+    title:
+      selector: groupName
+    details:
+      text: "torrents.php?id={{ .Result._group_id }}&torrentid={{ .Result._torrent_id }}"
+    download:
+      text: "torrents.php?action=download&id={{ .Result._torrent_id }}&authkey={{ .Config.authkey }}&torrent_pass={{ .Config.torrent_pass }}"
+    category:
+      selector: category
+    files:
+      selector: fileCount
+    genre:
+      selector: tags
+    seeders:
+      selector: seeders
+    leechers:
+      selector: leechers
+    grabs:
+      selector: snatches
+    size:
+      selector: size
+    date:
+      selector: groupTime
+      filters:
+        - name: dateparse
+          args: "unix"
+    downloadvolumefactor:
+      text: "{{ if eq .Result._free \"True\" }}0{{ else }}1{{ end }}"
+    uploadvolumefactor:
+      text: 1
+# JSON Gazelle: ajax.php?action=browse with group_results=0 returns flat torrent rows
