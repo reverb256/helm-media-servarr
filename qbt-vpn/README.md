@@ -43,7 +43,8 @@ The app's own `allowSelf` (gid-1000) exemption otherwise permits direct egress w
 - **qbt webUI creds (BSM = source of truth):** username `j_kro`; password = BSM secret
   `qbt-credentials.QBT_PASS` (ESO syncs it to the k8s secret `qbt-credentials`; `gamarr`,
   `arrstack-mcp`, `qbittorrent-mcp` read it from env; cleanuparr's row is set by the
-  rotation script). Rotate: `scripts/set-qbt-webui-password.sh` (run from zephyr).
+  rotation script). Rotate: `scripts/set-qbt-webui-password.sh` (run from zephyr;
+  also converges cleanuparr and the sonarr/radarr in-cluster clients).
   **Config trap (2026-09-25 incident):** qbt runs with `XDG_CONFIG_HOME=/config` and reads
   `/config/qBittorrent/qBittorrent.conf`; a config at the top-level `/config/qBittorrent.conf`
   is never read — every API login fails ("invalid credentials") while the config "looks right".
