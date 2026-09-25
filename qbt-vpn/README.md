@@ -40,9 +40,14 @@ The app's own `allowSelf` (gid-1000) exemption otherwise permits direct egress w
 - **Switch region:** edit `SERVER` env in `live/qbittorrent.yaml` (media-k8s), push.
 - **Flip-back (no VPN):** revert `live/qbittorrent.yaml` to the pre-pair 1-container deployment
   via git; delete the secret. Image/digest pinned in the manifest.
-- **qbt webUI creds:** username `j_kro` (config qBittorrent.conf). NOTE: `arrstack-mcp` and
-  `qbittorrent-mcp` deployments carry `admin/aPXv…` which qbt **rejects** (findings 2026-09-16);
-  their qbt operations are broken until updated with the real credential.
+- **qbt webUI creds (BSM = source of truth):** username `j_kro`; password = BSM secret
+  `qbt-credentials.QBT_PASS` (ESO syncs it to the k8s secret `qbt-credentials`; `gamarr`,
+  `arrstack-mcp`, `qbittorrent-mcp` read it from env; cleanuparr's row is set by the
+  rotation script). Rotate: `scripts/set-qbt-webui-password.sh` (run from zephyr).
+  **Config trap (2026-09-25 incident):** qbt runs with `XDG_CONFIG_HOME=/config` and reads
+  `/config/qBittorrent/qBittorrent.conf`; a config at the top-level `/config/qBittorrent.conf`
+  is never read — every API login fails ("invalid credentials") while the config "looks right".
+  If creds are rejected, first check WHICH file qbt actually reads.
 
 ## Evidence (2026-09-16)
 
@@ -55,4 +60,5 @@ The app's own `allowSelf` (gid-1000) exemption otherwise permits direct egress w
 
 - `live-qbittorrent.yaml` — canonical manifest (deployed to media-k8s `live/qbittorrent.yaml`)
 - `scripts/qbt-vpn-gates.sh` + `GATES-qbt-vpn.md` — verification
+- `scripts/set-qbt-webui-password.sh` — WebUI password rotation (BSM → qbt → consumers)
 - arr-media-stack skill (`~/.hermes/skills/infrastructure/arr-media-stack`) — updated 2026-09-16
