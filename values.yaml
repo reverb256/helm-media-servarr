@@ -3,19 +3,15 @@
 nameOverride: ''
 fullnameOverride: ''
 
-#
 # Secrets to create
-#
 secrets: []
   # # inline value
   # - name: 'apiKey'
   #   value: 'e71e2f1da39e4918ba0a9c5355166268'
   #   # ref: 'my-existing-secret' # existing secret
 
-#
 # Application Config
 # Here you can define configuration to be used and mounted as a ConfigMap
-#
 application:
   # Main application web UI port
   port:
@@ -23,24 +19,24 @@ application:
   urlBase: ''
   # ConfigMap for core application settings
   config:
-    # # Filename of configuration
+    # Filename of configuration
     # - filename: 'config.xml'
-    #   # Configuration file contents
-    #   contents: |
-    #     <Config>
-    #       <Port>7878</Port>
-    #       <UrlBase>dashboard</UrlBase>
-    #       <ApiKey>$apiKey</ApiKey>
-    #     </Config>
-    #   # Secrets to inject. In the config they must be defined as $secretname
-    #   secrets: [ 'apiKey' ]
-    #   # Path to mount the file to in the application
-    #   mountPath: '/config/config.xml'
+      # Configuration file contents
+      #   contents: |
+      #     <Config>
+      #       <Port>7878</Port>
+      #       <UrlBase>dashboard</UrlBase>
+      #       <ApiKey>$apiKey</ApiKey>
+      #     </Config>
+      #   # Secrets to inject. In the config they must be defined as $secretname
+      #   secrets: [ 'apiKey' ]
+      #   # Path to mount the file to in the application
+      #   mountPath: '/config/config.xml'
 
-#
 # Resource - DEPLOYMENT
 # This is to set up and define the application deployment
 #
+
 deployment:
   # Pod replica count. Rendered UNCONDITIONALLY into the Deployment so a
   # `kubectl scale` shows up as ArgoCD drift instead of an untracked field
@@ -99,48 +95,27 @@ deployment:
       # runAsUser: 1000
 
     # Additional volumeMounts on the output Deployment definition.
-    volumeMounts: []
+    volumeMounts:
       # - name: 'foo'
       #   mountPath: "/etc/foo"
       #   readOnly: true
-      #
 
-  # Any custom sidecar containers to run in a deployment
-  #   for example, running a vpn container such as qdm12/gluetun for network traffic
-  sideCarContainers: []
-
-  initContainers: []
-    # - name: 'init-myservice'
-    #   image: 'busybox'
-    #   command: ['sh', '-c', 'echo Hello from the init container!']
-    #   volumeMounts:
-    #     - name: 'init-volume'
-    #       mountPath: '/data'
+    # Any custom sidecar containers to run in a deployment
+    #   for example, running a vpn container such as qdm12/gluetun for network traffic
+    sideCarContainers: []
+    initContainers:
+      - name: 'trigger-automount'
+        image: 'alpine'
+        command: ['sh', '-c', 'touch /data/media/krash2-media/.placeholder 2>/dev/null; echo "done"']
+      # - name: 'init-myservice'
+      #   image: 'busybox'
+      #   command: ['sh', '-c', 'echo Hello from the init container!']
+      #   volumeMounts:
+      #     - name: 'init-volume'
+      #       mountPath: '/data'
 
   volumes: {}
-    # config:
-    #   persistentVolumeClaim:
-    #     claimName: 'app-config'
-    # downloads:
-    #   emptyDir: {}
 
-  nodeSelector: {}
-
-  tolerations: []
-
-  affinity: {}
-
-  runtimeClassName:
-
-  # PriorityClass for the pod.
-  # Must already exist in cluster.
-  priorityClassName:
-
-  hostNetwork: false
-
-  dnsPolicy:
-
-persistentVolumeClaims: {}
   # app-config:
   #   name: 'my-config-pvc' # optional, uses key name by default
   #   volumeName: 'existing-pv-name' # optional, binds this claim to a specific PV
@@ -184,9 +159,9 @@ ingress:
   pathType: 'Prefix'
   port: # defaults to application.port
   tls: []
-  #  - secretName: chart-example-tls
-  #    hosts:
-  #      - chart-example.local
+    # - secretName: chart-example-tls
+    #   hosts:
+    #      - chart-example.local
 
 # For radarr, sonarr, readarr, lidarr
 metrics:
@@ -200,7 +175,7 @@ metrics:
   image:
     repository: 'ghcr.io/onedr0p/exportarr'
     tag: 'v1.6.1'
-    pullPolicy: 'IfNotPresent'
+    pullPolicy: 'IfPresent'
   env:
   port:
     name: 'monitoring'
