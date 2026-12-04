@@ -40,6 +40,6 @@ spec:
     - group: apps
       kind: Deployment
       jsonPointers:
-        - /spec/template/metadata/uid
-        - /spec/template/metadata/resourceVersion
-        - /spec/template/metadata/creationTimestamp
+        - /metadata/uid
+        - /metadata/resourceVersion
+        - /metadata/creationTimestamp
