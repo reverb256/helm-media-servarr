@@ -1,0 +1,45 @@
+# ArgoCD Application: media-jellyfin
+# ADOPTS the live 'jellyfin' instance onto the media-servarr/jellyfin chart.
+# CHART SOURCE = fork branch carrying the base hostNetwork/dnsPolicy patch
+# (reverb256/helm-media-servarr @ feat/hostnetwork, upstream PR #511) because the
+# published chart has no hostNetwork key and jellyfin needs it for DLNA/SSDP.
+# FLIP-BACK: when PR #511 merges + releases, change this source to
+#   repoURL: https://media-servarr.shw.al/charts / chart: jellyfin / targetRevision: <released>
+# releaseName=jellyfin keeps rendered resource names identical to the live stack
+# (Deployment/jellyfin, Service/jellyfin), so DNS, nginx-rp upstreams, DLNA, and
+# tooling are unaffected. Values: helm/values/jellyfin.yaml (via $values).
+# Managed by the media-helm app-of-apps (drop-in file; no manual kubectl apply needed).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: media-jellyfin
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  sources:
+    - repoURL: https://github.com/reverb256/helm-media-servarr.git
+      targetRevision: feat/hostnetwork
+      path: charts/jellyfin
+      helm:
+        releaseName: jellyfin
+        valueFiles:
+          - $values/helm/values/jellyfin.yaml
+    - repoURL: https://github.com/reverb256/media-k8s.git
+      targetRevision: main
+      ref: values
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/template/metadata/uid
+        - /spec/template/metadata/resourceVersion
+        - /spec/template/metadata/creationTimestamp
