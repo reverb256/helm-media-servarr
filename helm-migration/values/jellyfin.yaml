@@ -1,0 +1,110 @@
+# media-servarr/jellyfin — ADOPTED instance values (generated from live spec)
+# Source of truth for the ArgoCD helm app 'media-jellyfin'.
+# - application.config intentionally UNSET: the chart must NOT manage config files.
+# - urlBase '' + ingress disabled: access stays via nginx-rp (<app>.media.lan).
+# Neutralizers keep chart defaults out: config null, persistentVolumeClaims null.
+# Known cosmetic residue: chart-default volume keys (e.g. film/ebooks) render as
+# unused emptyDirs; they mount nowhere and have no runtime effect.
+metrics:
+  enabled: false
+  image:
+    pullPolicy: IfNotPresent
+# hostNetwork (DLNA) + dnsPolicy come from the base-chart patch on fork branch
+# reverb256:feat/hostnetwork (upstream PR #511). FLIP the media-jellyfin source
+# in helm/apps/media-jellyfin.yaml back to the published chart repo when the
+# upstream PR merges + releases.
+application:
+  config: null
+  port: 8096
+  urlBase: ''
+persistentVolumeClaims: null
+deployment:
+  hostNetwork: true
+  dnsPolicy: 'ClusterFirstWithHostNet'
+  strategy:
+    type: Recreate
+  nodeSelector:
+    kubernetes.io/hostname: nexus
+  container:
+    image:
+      repository: ghcr.io/linuxserver/jellyfin
+      tag: 10.11.11ubu2604-ls44
+      pullPolicy: IfNotPresent
+    env:
+    - name: TZ
+      value: America/Chicago
+    - name: PUID
+      value: '1000'
+    - name: PGID
+      value: '1000'
+    - name: NVIDIA_VISIBLE_DEVICES
+      value: all
+    - name: NVIDIA_DRIVER_CAPABILITIES
+      value: all
+    ports:
+    - name: http
+      containerPort: 8096
+      protocol: TCP
+    resources:
+      limits:
+        cpu: '4'
+        memory: 4Gi
+      requests:
+        cpu: 500m
+        memory: 512Mi
+    volumeMounts:
+    - name: archive
+      mountPath: /archive
+    - name: config
+      mountPath: /config
+    - name: movies
+      mountPath: /data/movies
+    - name: tv
+      mountPath: /data/tv
+    - name: dri
+      mountPath: /dev/dri
+    - name: transcode-cache
+      mountPath: /config/cache/transcodes
+    - name: vault
+      mountPath: /vault
+    - name: music
+      mountPath: /music
+    - name: youtube
+      mountPath: /youtube
+  volumes:
+    archive:
+      hostPath:
+        path: /data/media/archive
+        type: Directory
+    config:
+      persistentVolumeClaim: null
+      hostPath:
+        path: /data/media/config/jellyfin
+        type: ''
+    movies:
+      hostPath:
+        path: /data/media/movies
+        type: ''
+    tv:
+      hostPath:
+        path: /data/media/tv
+        type: ''
+    transcode-cache:
+      hostPath:
+        path: /var/cache/jellyfin-transcodes
+        type: Directory
+    vault:
+      hostPath:
+        path: /data/media/vault
+        type: ''
+    music:
+      hostPath:
+        path: /data/media/music
+        type: ''
+    youtube:
+      hostPath:
+        path: /data/media/youtube
+        type: ''
+runtimeClassName: nvidia
+ingress:
+  enabled: false
