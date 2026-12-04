@@ -43,6 +43,7 @@ spec:
       jsonPointers:
         - /metadata/uid
         - /metadata/resourceVersion
+        - /metadata/creationTimestamp
         - /metadata/generation
     - group: apps
       kind: Deployment
@@ -61,9 +62,11 @@ spec:
       jsonPointers:
         - /metadata/uid
         - /metadata/resourceVersion
+        - /metadata/creationTimestamp
         - /spec/schedule
     - group: batch
       kind: Job
       jsonPointers:
         - /metadata/uid
         - /metadata/resourceVersion
+        - /metadata/creationTimestamp
