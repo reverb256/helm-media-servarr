@@ -48,6 +48,14 @@ spec:
       kind: Deployment
       jsonPointers:
         - /spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/template/metadata/annotations/fleet.reverb256.ca~1security-context-opt-in
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/template/metadata/annotations/pod-security.kubernetes.io~1exempt
     - group: batch
       kind: CronJob
       jsonPointers:
