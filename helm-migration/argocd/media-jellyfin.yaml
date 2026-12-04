@@ -43,4 +43,7 @@ spec:
         - /metadata/uid
         - /metadata/resourceVersion
         - /metadata/creationTimestamp
-        - /metadata/generation
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt
