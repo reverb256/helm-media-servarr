@@ -38,26 +38,26 @@ spec:
     - ApplyOutOfSyncOnly=true
     - RespectIgnoreDifferences=true
   ignoreDifferences:
-    - group: '*'
+    - group: ''
       kind: Deployment
       jsonPointers:
         - /metadata/uid
         - /metadata/resourceVersion
         - /metadata/creationTimestamp
         - /metadata/generation
-    - group: '*'
+    - group: ''
       kind: Deployment
       jsonPointers:
         - /spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt
-    - group: '*'
+    - group: ''
       kind: Deployment
       jsonPointers:
         - /spec/template/metadata/annotations/fleet.reverb256.ca~1security-context-opt-in
-    - group: '*'
+    - group: ''
       kind: Deployment
       jsonPointers:
         - /spec/template/metadata/annotations/pod-security.kubernetes.io~1exempt
-    - group: '*'
+    - group: ''
       kind: CronJob
       jsonPointers:
         - /metadata/uid
@@ -65,7 +65,7 @@ spec:
         - /metadata/creationTimestamp
         - /metadata/generation
         - /spec/schedule
-    - group: '*'
+    - group: ''
       kind: Job
       jsonPointers:
         - /metadata/uid
