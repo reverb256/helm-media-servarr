@@ -43,3 +43,4 @@ spec:
         - /metadata/uid
         - /metadata/resourceVersion
         - /metadata/creationTimestamp
+        - /metadata/generation
