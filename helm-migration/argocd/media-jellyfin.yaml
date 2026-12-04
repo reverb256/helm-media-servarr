@@ -32,10 +32,11 @@ spec:
       ref: values
   syncPolicy:
     automated:
-      prune: false
-      selfHeal: false
+      prune: true
+      selfHeal: true
     syncOptions:
-      - ApplyOutOfSyncOnly=true
+    - ApplyOutOfSyncOnly=true
+    - RespectIgnoreDifferences=true
   ignoreDifferences:
     - group: apps
       kind: Deployment
@@ -47,3 +48,14 @@ spec:
       kind: Deployment
       jsonPointers:
         - /spec/template/metadata/annotations/kubectl.kubernetes.io~1restartedAt
+    - group: batch
+      kind: CronJob
+      jsonPointers:
+        - /metadata/uid
+        - /metadata/resourceVersion
+        - /spec/schedule
+    - group: batch
+      kind: Job
+      jsonPointers:
+        - /metadata/uid
+        - /metadata/resourceVersion
