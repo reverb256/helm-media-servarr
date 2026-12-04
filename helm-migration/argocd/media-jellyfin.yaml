@@ -63,6 +63,7 @@ spec:
         - /metadata/uid
         - /metadata/resourceVersion
         - /metadata/creationTimestamp
+        - /metadata/generation
         - /spec/schedule
     - group: '*'
       kind: Job
@@ -70,3 +71,4 @@ spec:
         - /metadata/uid
         - /metadata/resourceVersion
         - /metadata/creationTimestamp
+        - /metadata/generation
