@@ -35,7 +35,6 @@ spec:
       prune: true
       selfHeal: true
     syncOptions:
-    - ApplyOutOfSyncOnly=true
     - RespectIgnoreDifferences=true
   ignoreDifferences:
     - group: ''
@@ -57,6 +56,12 @@ spec:
       kind: Deployment
       jsonPointers:
         - /spec/template/metadata/annotations/pod-security.kubernetes.io~1exempt
+    - group: ''
+      kind: Deployment
+      jsonPointers:
+        - /spec/hostNetwork
+        - /spec/dnsPolicy
+        - /spec/template/spec/nodeSelector
     - group: ''
       kind: CronJob
       jsonPointers:
